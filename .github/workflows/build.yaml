@@ -5,11 +5,10 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: write
-
 jobs:
   date:
+    permissions:
+      contents: read
     outputs:
       date: ${{ steps.date.outputs.date }}
     runs-on: [ubuntu-latest]
@@ -20,6 +19,9 @@ jobs:
         date=`date +%Y-%m-%d`
         echo "date=$date" | tee "$GITHUB_OUTPUT"
   build:
+    permissions:
+      contents: read
+      id-token: write
     needs: [date]
     outputs:
       output_ubuntu_2204: ${{ steps.build.outputs.output_ubuntu_2204 }}
@@ -30,7 +32,9 @@ jobs:
         matrix:
             REGION: ["us-east-2", "eu-west-2", "cloudgouv-eu-west-1"]
             TARGET: ["ubuntu-2404", "ubuntu-2604"]
-    runs-on: [self-hosted, linux, "${{ matrix.REGION }}"]
+    runs-on:
+      group: OMI
+      labels: ["${{ matrix.REGION }}"]
     environment: ${{ matrix.REGION }}
     steps:
     - name: ⬇️ Checkout repository
@@ -41,13 +45,18 @@ jobs:
         repository: 'kubernetes-sigs/image-builder'
         path: "image-builder"
         ref: ${{ vars.IMAGE_BUILDER_VERSION}}
-    - name: ⬇️ Install ansible
-      run: |
-        python3 -m pip install ansible
     - name: ⬇️ Install deps
       run: |
         cd image-builder/images/capi
         make deps-osc
+      env:
+        PATH: /root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    - name: 🧹 Frieza
+      id: secrets
+      uses: outscale/.github/vault-frieza-clean@cc76c3e03f3c7a83a09914b1ed65b7fea5605fb8 # v1.5.1
+      with:
+        vault_role: outscale-kube-image-workflows
+        exclude_resource_types: access_key,image,snapshot
     - name: 📦 Build image
       id: build
       run: |
@@ -75,35 +84,42 @@ jobs:
         echo "runc_version=$RUNC_VERSION" >> $GITHUB_OUTPUT
         echo "containerd_version=$CONTAINERD_VERSION" >> $GITHUB_OUTPUT
       env:
+        PATH: /root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         KUBERNETES_VERSION: ${{ github.ref_name }}
-        OSC_ACCESS_KEY: ${{ secrets.OSC_ACCESS_KEY }}
-        OSC_SECRET_KEY: ${{ secrets.OSC_SECRET_KEY }}
-        OSC_REGION: ${{ matrix.REGION }}
-        OSC_ACCOUNT_ID: ${{ secrets.OSC_ACCOUNT_ID }}
         RUNC_VERSION: ${{ vars.RUNC_VERSION}}
         CONTAINERD_VERSION: ${{ vars.CONTAINERD_VERSION}}
-    - name: 🧹 Frieza
-      uses: outscale/frieza-github-actions/frieza-clean@d361dd8cc864cfb9575429ee54fde4a0e8e7b124 # v0.17.2
+        OSC_ACCOUNT_ID: ${{ env.ACCOUNT_ID }}
+    - name: ⬇️ Install octl
+      uses: outscale/octl/.github/actions/setup_octl@60c639f13909e9d8adc8e281a0ba86da9c6199d2 # v0.0.36
       with:
-        access_key: ${{ secrets.OSC_ACCESS_KEY }}
-        secret_key: ${{ secrets.OSC_SECRET_KEY }}
-        region: ${{ matrix.REGION }}
+        OSC_ACCESS_KEY: ${{ steps.secrets.outputs.access_key }}
+        OSC_SECRET_KEY: ${{ steps.secrets.outputs.secret_key }}
+        OSC_REGION: ${{ steps.secrets.outputs.region }}
+    - name: ⬇️ Install kubectl
+      uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
+      with:
+        version: v1.34.9
+    - name: ⬇️ Install helm
+      uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      with:
+        version: v4.3.0
     - name: 👷 Deploy test cluster
-      if: matrix.REGION != 'cloudgouv-eu-west-1'
-      id: caposc
-      uses: outscale/cluster-api-provider-outscale/.github/actions/deploy_cluster@e847b18eb46f68896868bf83597c78ed1eb02d81 # v1.5.3
+      uses: outscale/.github/kube-setup@cc76c3e03f3c7a83a09914b1ed65b7fea5605fb8 # v1.5.1
       with:
-        RUNNER_NAME: ${{ runner.name }}
-        OKS_ACCESS_KEY: ${{ secrets.OKS_ACCESS_KEY }}
-        OKS_SECRET_KEY: ${{ secrets.OKS_SECRET_KEY }}
-        OKS_REGION: ${{ vars.OKS_REGION }}
-        OSC_ACCESS_KEY: ${{ secrets.OSC_ACCESS_KEY }}
-        OSC_SECRET_KEY: ${{ secrets.OSC_SECRET_KEY }}
-        OSC_REGION: ${{ matrix.REGION }}
-        CLUSTER_NAME: "image-builder"
+        OSC_REGION: ${{ steps.secrets.outputs.region }}
+        CLUSTER_NAME: ${{ steps.secrets.outputs.osc_account }}
         IMAGE_NAME: "${{ env.IMAGE_NAME }}"
-        CCM: false
+        ALLOW_FROM: ${{ vars.ALLOW_FROM }}
+        vault_role: outscale-kube-image-workflows
+        vault_token: ${{ steps.secrets.outputs.vault_token }}
+    - name: 👷 Teardown test cluster
+      if: ${{ always() }}
+      uses: outscale/.github/kube-teardown@cc76c3e03f3c7a83a09914b1ed65b7fea5605fb8 # v1.5.1
+      with:
+        CLUSTER_NAME: ${{ steps.secrets.outputs.osc_account }}
   release:
+    permissions:
+      contents: write
     needs: [build]
     runs-on: [ubuntu-latest]
     steps:
