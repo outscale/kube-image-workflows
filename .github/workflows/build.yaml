@@ -24,8 +24,8 @@ jobs:
       id-token: write
     needs: [date]
     outputs:
-      output_ubuntu_2204: ${{ steps.build.outputs.output_ubuntu_2204 }}
       output_ubuntu_2404: ${{ steps.build.outputs.output_ubuntu_2404 }}
+      output_ubuntu_2604: ${{ steps.build.outputs.output_ubuntu_2604 }}
       runc_version: ${{ steps.build.outputs.runc_version }}
       containerd_version: ${{ steps.build.outputs.containerd_version }}
     strategy:
@@ -39,12 +39,15 @@ jobs:
     steps:
     - name: ⬇️ Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
     - name: ⬇️ Checkout image builder repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: 'kubernetes-sigs/image-builder'
         path: "image-builder"
         ref: ${{ vars.IMAGE_BUILDER_VERSION}}
+        persist-credentials: false
     - name: ⬇️ Install deps
       run: |
         cd image-builder/images/capi
@@ -108,6 +111,7 @@ jobs:
       with:
         OSC_REGION: ${{ steps.secrets.outputs.region }}
         CLUSTER_NAME: ${{ steps.secrets.outputs.osc_account }}
+        OSC_VM_TYPE: tinav7.c2r4p3
         IMAGE_NAME: "${{ env.IMAGE_NAME }}"
         ALLOW_FROM: ${{ vars.ALLOW_FROM }}
         vault_role: outscale-kube-image-workflows
@@ -126,8 +130,8 @@ jobs:
     - name: "🚀 Publish release"
       uses: "actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3" # v9
       env:
-        IMAGE_UBUNTU_2204: ${{ needs.build.outputs.output_ubuntu_2204 }}
         IMAGE_UBUNTU_2404: ${{ needs.build.outputs.output_ubuntu_2404 }}
+        IMAGE_UBUNTU_2604: ${{ needs.build.outputs.output_ubuntu_2604 }}
         RUNC_VERSION: ${{ needs.build.outputs.runc_version }}
         CONTAINERD_VERSION: ${{ needs.build.outputs.containerd_version }}
         IMAGE_BUILDER_VERSION: ${{ vars.IMAGE_BUILDER_VERSION }}
@@ -140,8 +144,8 @@ jobs:
               "* runc: " + process.env.RUNC_VERSION + "\n" +
               "* containerd: " + process.env.CONTAINERD_VERSION + "\n" +
               "\nNew OMIs:\n" +
-              "* " + process.env.IMAGE_UBUNTU_2204 + "\n" +
-              "* " + process.env.IMAGE_UBUNTU_2404
+              "* " + process.env.IMAGE_UBUNTU_2404 + "\n" +
+              "* " + process.env.IMAGE_UBUNTU_2604
             await github.rest.repos.createRelease({
               draft: false,
               name: "Kubernetes OMI "+process.env.GITHUB_REF_NAME,
