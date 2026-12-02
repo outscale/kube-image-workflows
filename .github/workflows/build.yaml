@@ -106,7 +106,7 @@ jobs:
     - name: ⬇️ Install helm
       uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       with:
-        version: v4.3.0
+        version: v4.3.2
     - name: 👷 Deploy test cluster
       uses: outscale/.github/kube-setup@22d7415a1d7dd9821b6d6c391b6de307c067678c # v1.5.2
       with:
