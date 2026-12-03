@@ -29,9 +29,10 @@ jobs:
       runc_version: ${{ steps.build.outputs.runc_version }}
       containerd_version: ${{ steps.build.outputs.containerd_version }}
     strategy:
-        matrix:
-            REGION: ["us-east-2", "eu-west-2", "cloudgouv-eu-west-1"]
-            TARGET: ["ubuntu-2404", "ubuntu-2604"]
+      fail-fast: false
+      matrix:
+        REGION: ["us-east-2", "eu-west-2", "cloudgouv-eu-west-1"]
+        TARGET: ["ubuntu-2404", "ubuntu-2604"]
     runs-on:
       group: OMI
       labels: ["${{ matrix.REGION }}"]
@@ -107,7 +108,7 @@ jobs:
       with:
         version: v4.3.0
     - name: 👷 Deploy test cluster
-      uses: outscale/.github/kube-setup@cc76c3e03f3c7a83a09914b1ed65b7fea5605fb8 # v1.5.1
+      uses: outscale/.github/kube-setup@capi_v1beta2 # cc76c3e03f3c7a83a09914b1ed65b7fea5605fb8 # v1.5.1
       with:
         OSC_REGION: ${{ steps.secrets.outputs.region }}
         CLUSTER_NAME: ${{ steps.secrets.outputs.osc_account }}
