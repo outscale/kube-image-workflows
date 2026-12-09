@@ -57,7 +57,7 @@ jobs:
         PATH: /root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     - name: 🧹 Frieza
       id: secrets
-      uses: outscale/.github/vault-frieza-clean@cc76c3e03f3c7a83a09914b1ed65b7fea5605fb8 # v1.5.1
+      uses: outscale/.github/vault-frieza-clean@b91220f78106379c55d823c50c99e491cbd693c9 # v1.5.3
       with:
         vault_role: outscale-kube-image-workflows
         exclude_resource_types: access_key,image,snapshot
@@ -108,7 +108,7 @@ jobs:
       with:
         version: v4.3.2
     - name: 👷 Deploy test cluster
-      uses: outscale/.github/kube-setup@22d7415a1d7dd9821b6d6c391b6de307c067678c # v1.5.2
+      uses: outscale/.github/kube-setup@b91220f78106379c55d823c50c99e491cbd693c9 # v1.5.3
       with:
         OSC_REGION: ${{ steps.secrets.outputs.region }}
         CLUSTER_NAME: ${{ steps.secrets.outputs.osc_account }}
@@ -119,7 +119,7 @@ jobs:
         vault_token: ${{ steps.secrets.outputs.vault_token }}
     - name: 👷 Teardown test cluster
       if: ${{ always() }}
-      uses: outscale/.github/kube-teardown@22d7415a1d7dd9821b6d6c391b6de307c067678c # v1.5.2
+      uses: outscale/.github/kube-teardown@b91220f78106379c55d823c50c99e491cbd693c9 # v1.5.3
       with:
         CLUSTER_NAME: ${{ steps.secrets.outputs.osc_account }}
   release:
